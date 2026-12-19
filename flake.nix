@@ -32,69 +32,56 @@
       perSystem = {
         config,
         pkgs,
-        final,
         system,
         ...
-      }: {
+      }: let
+        fenixStable = fenix.packages.${system}.stable;
+        rustModule = "${inputs.devshell}/extra/language/rust.nix";
+        mkApp = program: {
+          inherit program;
+          meta.description = "Stress-test hard drives by overwriting and verifying their contents";
+        };
+      in {
         formatter = pkgs.alejandra;
 
-        packages.default = config.packages.disk-spinner;
-        packages.disk-spinner = let
-          rustPlatform = pkgs.makeRustPlatform {
-            inherit (fenix.packages.${system}.stable) rustc cargo;
-          };
-        in
-          rustPlatform.buildRustPackage {
-            pname = "disk-spinner";
-            version = (builtins.fromTOML (builtins.readFile ./Cargo.toml)).package.version;
-            src = let
-              fs = pkgs.lib.fileset;
-            in
-              fs.toSource {
-                root = ./.;
-                fileset = fs.unions [
-                  ./Cargo.toml
-                  ./Cargo.lock
-                  ./src
-                ];
-              };
-
-            doCheck = false; # The sandbox blocks io_uring, which makes testing this program impossible.
-            cargoLock = {
-              lockFile = ./Cargo.lock;
-              outputHashes = {
-                "shishua-0.2.0" = "sha256-jP8+tWuXxISk4MFco8a0HWTQz6dC9UvVnufqR15EIYw=";
-              };
+        packages = {
+          default = config.packages.disk-spinner;
+          disk-spinner = pkgs.callPackage ./package.nix {};
+          disk-spinner-fenix = config.packages.disk-spinner.override {
+            rustPlatform = pkgs.makeRustPlatform {
+              inherit (fenixStable) rustc cargo;
             };
-            meta.mainProgram = "disk-spinner";
           };
+        };
 
         apps = {
           default = config.apps.disk-spinner;
-          disk-spinner.program = config.packages.disk-spinner;
+          disk-spinner = mkApp config.packages.disk-spinner;
+          disk-spinner-fenix = mkApp config.packages.disk-spinner-fenix;
         };
 
         devshells = {
           default = {
-            imports = [
-              "${inputs.devshell}/extra/language/rust.nix"
-            ];
-            packages = [fenix.packages.${system}.stable.rust-analyzer];
-            language.rust = {
-              enableDefaultToolchain = false;
-              packageSet = fenix.packages.${system}.stable;
-              tools = [
-                "rust-analyzer"
+            imports = [rustModule];
+            packages = [pkgs.rust-analyzer];
+          };
+          fenix = {
+            imports = [rustModule];
+            language.rust.enableDefaultToolchain = false;
+            packages = [
+              (fenixStable.withComponents [
                 "cargo"
                 "clippy"
-                "rustfmt"
+                "rust-analyzer"
+                "rust-src"
                 "rustc"
-              ];
-            };
+                "rustfmt"
+              ])
+            ];
           };
         };
 
-        overlayAttrs = {inherit (config.packages) disk-spinner;};
+        overlayAttrs = {inherit (config.packages) disk-spinner disk-spinner-fenix;};
       };
     };
 

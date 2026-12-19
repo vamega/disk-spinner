@@ -14,6 +14,25 @@ Using Rayon, it creates a number of testing threads equal to the number of cores
 
 If any data could not be read exactly as written, it informs you in big letters. That means your disk is bad & you should make use of your vendor's RMA policy. Doesn't it feel great to not run into problems?
 
+## Choosing a Rust toolchain with Nix
+
+Disk Spinner uses the Rust toolchain from Nixpkgs by default. To use the stable
+toolchain from the locked Fenix input, select the Fenix variant.
+
+| From a checkout | Nixpkgs (default) | Fenix stable |
+| --- | --- | --- |
+| Build | `nix build --no-link --print-out-paths .` | `nix build --no-link --print-out-paths .#disk-spinner-fenix` |
+| Show help | `nix run . -- --help` | `nix run .#disk-spinner-fenix -- --help` |
+| Open a development shell | `nix develop` | `nix develop .#fenix` |
+
+With `overlays.default`, choose `pkgs.disk-spinner` or `pkgs.disk-spinner-fenix`.
+The default package uses your overlay's Nixpkgs Rust platform.
+
+For direct flake inputs, select `inputs.disk-spinner.packages.${system}.disk-spinner`
+or `inputs.disk-spinner.packages.${system}.disk-spinner-fenix`. Set
+`inputs.disk-spinner.inputs.nixpkgs.follows = "nixpkgs";` in the consuming flake
+to share its Nixpkgs revision. The Fenix variant still takes Rust and Cargo from Fenix.
+
 ## Platform support
 
 This tool is made mainly for linux, but should work on many posix-ish systems; I've tested it on macOS, where it does the thing too.
